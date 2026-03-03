@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Inbox/Outbox App</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&display=swap" rel="stylesheet">
+  <style>
+    body {
+      font-family: 'Inter', sans-serif;
+    }
+  </style>
+</head>
+<body class="bg-gray-100 flex items-center justify-center min-h-screen p-4">
+
+  <div class="bg-white rounded-xl shadow-lg p-8 w-full max-w-lg">
+    <h1 class="text-3xl font-bold mb-2 text-center text-gray-800">Inbox & Outbox</h1>
+    <p class="text-gray-600 mb-6 text-center">Interagér med dataflowet ved hjælp af knapperne nedenfor.</p>
+
+    <div class="flex flex-col space-y-4 mb-6">
+      <button id="runLoopBtn" class="bg-indigo-500 hover:bg-indigo-600 text-white font-semibold py-3 px-4 rounded-lg shadow-md transition duration-200">
+        Kør hele sekvensen
+      </button>
+      <button id="resetBtn" class="bg-gray-400 hover:bg-gray-500 text-white font-semibold py-3 px-4 rounded-lg shadow-md transition duration-200">
+          Nulstil
+      </button>
+    </div>
+
+    <div class="space-y-4">
+      <div class="p-4 bg-gray-50 rounded-lg">
+        <h3 class="font-bold text-gray-700">Nuværende tilstand</h3>
+        <p class="text-sm text-gray-500 mt-1">Indledende værdier vises nedenfor. Ændringer afspejles her efter hver handling.</p>
+        <div class="mt-2 text-sm text-gray-800 space-y-1">
+          <p><strong>Inbox Line:</strong> <span id="inboxLineDisplay"></span></p>
+          <p><strong>Table:</strong> <span id="tableDisplay"></span></p>
+          <p><strong>Output Line:</strong> <span id="outputLineDisplay"></span></p>
+          <p><strong>I hænder:</strong> <span id="inHandsDisplay"></span></p>
+        </div>
+      </div>
+
+      <div class="p-4 bg-gray-50 rounded-lg">
+        <h3 class="font-bold text-gray-700">Output Log</h3>
+        <div id="output" class="bg-gray-900 text-gray-200 p-4 rounded-lg text-sm overflow-auto max-h-48 mt-2"></div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // Define the initial state of the table array.
+    const initialTable = [];
+
+    // Define the initial state of the inbox line.
+    const initialInboxLine = ["4", "6", "5", "1", "-2", "-2", "8", "-5"];
+
+    /**
+     * An array representing the incoming data stream.
+     * @type {Array<any>}
+     */
+    let inboxLine = [...initialInboxLine];
+    
+    /**
+     * An array representing the table to copy from and to.
+     * @type {Array<any>}
+     */
+    let table = [...initialTable];
+
+    /**
+     * An array representing the outgoing data stream.
+     * @type {Array<any>}
+     */
+    const outputLine = [];
+
+    /**
+     * A variable to temporarily hold the data being processed.
+     * @type {any}
+     */
+    let inHands = null;
+
+    /**
+     * Get UI elements
+     */
+    const outputLog = document.getElementById('output');
+    const inboxLineDisplay = document.getElementById('inboxLineDisplay');
+    const tableDisplay = document.getElementById('tableDisplay');
+    const outputLineDisplay = document.getElementById('outputLineDisplay');
+    const inHandsDisplay = document.getElementById('inHandsDisplay');
+    const runLoopBtn = document.getElementById('runLoopBtn');
+    const resetBtn = document.getElementById('resetBtn');
+    
+    /**
+     * A helper function to append messages to the output log.
+     * @param {string} message The message to log.
+     */
+    function logMessage(message) {
+      const p = document.createElement('p');
+      p.textContent = message;
+      outputLog.appendChild(p);
+      outputLog.scrollTop = outputLog.scrollHeight;
+    }
+
+    /**
+     * A helper function to update the display of the arrays and inHands variable.
+     */
+    function updateDisplay() {
+      inboxLineDisplay.textContent = `[${inboxLine.join(', ')}]`;
+      tableDisplay.textContent = `[${table.join(', ')}]`;
+      outputLineDisplay.textContent = `[${outputLine.join(', ')}]`;
+      inHandsDisplay.textContent = inHands !== null ? inHands : 'null';
+    }
+
+    /**
+     * Resets the application state to its initial values.
+     */
+    function resetApp() {
+      inboxLine = [...initialInboxLine];
+      table = [...initialTable];
+      outputLine.length = 0; // Clear the array
+      inHands = null;
+      outputLog.innerHTML = '';
+      logMessage('Applikationens tilstand er blevet nulstillet.');
+      updateDisplay();
+      runLoopBtn.disabled = false;
+    }
+    
+    /**
+     * Takes the first element from `inboxLine` and saves it to `inHands`.
+     */
+    function inbox() {
+      if (inboxLine.length > 0) {
+        inHands = inboxLine.shift();
+        logMessage(`Inbox: Tog det første element fra inboxLine. Nuværende 'inHands': ${inHands}`);
+      } else {
+        logMessage('Inbox: inboxLine er tom.');
+      }
+      updateDisplay();
+    }
+
+    /**
+     * Takes the value from `inHands` and pushes it to the `outputLine` array.
+     */
+    function outbox() {
+      if (inHands !== null) {
+        outputLine.push(inHands);
+        logMessage(`Outbox: Flyttede element fra 'inHands' til 'outputLine'.`);
+        inHands = null; // Clear inHands after processing
+      } else {
+        logMessage('Outbox: Intet i `inHands` at sende til outputLine.');
+      }
+      updateDisplay();
+    }
+
+    /**
+     * Copies an element from the `table` array at a specified index to the `inHands` variable.
+     * @param {number} index The index of the element to copy.
+     */
+    function copyFrom(index) {
+      if (index >= 0 && index < table.length) {
+        inHands = table[index];
+        logMessage(`CopyFrom: Kopierede elementet ved indeks ${index} til 'inHands'. Nuværende værdi: ${inHands}`);
+      } else {
+        logMessage(`CopyFrom: Ugyldigt indeks: ${index}. Indeks skal være mellem 0 og ${table.length - 1}.`);
+      }
+      updateDisplay();
+    }
+    
+    /**
+     * Copies the value from `inHands` to the specified index in the `table` array.
+     * @param {number} index The index to copy to.
+     */
+    function copyTo(index) {
+        if (inHands !== null) {
+            // Ensure the table has enough space, if not, push the element
+            if (index >= 0 && index < table.length) {
+                table[index] = inHands;
+            } else {
+                table.push(inHands);
+            }
+            logMessage(`CopyTo: Kopierede 'inHands' til 'table' ved indeks ${index}. Table er nu: [${table.join(', ')}]`);
+        } else {
+            logMessage(`CopyTo: Kan ikke kopiere. 'inHands' er tomt, eller indeks ${index} er ugyldigt.`);
+        }
+        updateDisplay();
+    }
+    
+    /**
+     * Adds the value at a given index in the `table` to the value in `inHands`.
+     * The result is stored back in `inHands`.
+     * @param {number} index The index of the element to add to the value in `inHands`.
+     */
+    function add(index) {
+      // Check if both values are valid numbers before performing the operation
+      const inHandsValue = parseFloat(inHands);
+      const tableValue = parseFloat(table[index]);
+
+      if (!isNaN(inHandsValue) && !isNaN(tableValue)) {
+        inHands = inHandsValue + tableValue;
+        logMessage(`Add: Adderer ${tableValue} (fra table[${index}]) til ${inHandsValue}. Nyt 'inHands': ${inHands}`);
+      } else {
+        logMessage(`Add: Kan ikke udføre operationen. Enten 'inHands' (${inHands}) eller table[${index}] (${table[index]}) er ikke et gyldigt tal.`);
+      }
+      updateDisplay();
+    }
+
+    /**
+     * Subtracts the value at a given index in the `table` from the value in `inHands`.
+     * The result is stored back in `inHands`.
+     * @param {number} index The index of the element to subtract.
+     */
+    function sub(index) {
+      const inHandsValue = parseFloat(inHands);
+      const tableValue = parseFloat(table[index]);
+
+      if (!isNaN(inHandsValue) && !isNaN(tableValue)) {
+        inHands = inHandsValue - tableValue;
+        logMessage(`SUB: Trækker ${tableValue} (fra table[${index}]) fra ${inHandsValue}. Nyt 'inHands': ${inHands}`);
+      } else {
+        logMessage(`SUB: Kan ikke udføre operationen. Enten 'inHands' (${inHands}) eller table[${index}] (${table[index]}) er ikke et gyldigt tal.`);
+      }
+      updateDisplay();
+    }
+
+    /**
+     * Runs the requested sequence of operations until inboxLine is empty.
+     */
+    function runSequence() {
+      if (inboxLine.length < 2) {
+        logMessage("Sekvensen kræver mindst to elementer i inboxLine.");
+        return;
+      }
+      runLoopBtn.disabled = true;
+
+      const interval = setInterval(() => {
+        if (inboxLine.length >= 2) {
+          logMessage("--- Starter ny sekvens ---");
+          
+          // Opgave 9
+          // 1. Tag en værdi fra inboxLine og placer på Table index 0
+          inbox();
+          copyTo(0);
+          
+          // 2. Tag en ny værdi fra inboxLine
+          inbox();
+          
+          // 3. Subtrager værdi 1 (fra Table) fra det du har i hånden
+          sub(0);
+          
+          // 4. Hvis resultatet er 0, så læg værdi 1 (fra Table) i outboxLine
+          if (parseFloat(inHands) === 0) {
+            copyFrom(0);
+            outbox();
+            logMessage("Resultatet er 0. Værdien fra table er flyttet til outboxLine.");
+          } else {
+            logMessage("Resultatet er ikke 0. Sekvensen gentages med de næste værdier.");
+          }
+        } else {
+          clearInterval(interval);
+          logMessage("Sekvensen er afsluttet. Alle elementer er blevet behandlet.");
+          runLoopBtn.disabled = false;
+        }
+      }, 1500); // 1.5-sekunds forsinkelse for at vise hvert trin tydeligt
+    }
+    
+    // Attach event listeners to buttons
+    runLoopBtn.addEventListener('click', runSequence);
+    resetBtn.addEventListener('click', resetApp);
+
+    // Initial display update
+    window.onload = function() {
+      updateDisplay();
+      logMessage('Applikationen er initialiseret. Klik på "Kør hele sekvensen" for at starte processen.');
+    };
+  </script>
+
+</body>
+</html>

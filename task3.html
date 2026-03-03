@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Inbox/Outbox App</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&display=swap" rel="stylesheet">
+  <style>
+    body {
+      font-family: 'Inter', sans-serif;
+    }
+  </style>
+</head>
+<body class="bg-gray-100 flex items-center justify-center min-h-screen p-4">
+
+  <div class="bg-white rounded-xl shadow-lg p-8 w-full max-w-lg">
+    <h1 class="text-3xl font-bold mb-2 text-center text-gray-800">Inbox & Outbox</h1>
+    <p class="text-gray-600 mb-6 text-center">Interact with the data flow using the buttons below.</p>
+    
+    <div id="winMessage" class="hidden mb-4 p-4 text-center text-white font-bold bg-purple-500 rounded-lg shadow-md">
+      Tillykke! Du har overført elementerne b, u og g!
+    </div>
+
+    <div class="flex flex-col space-y-4 mb-6">
+      <div class="flex items-center space-x-4">
+        <label for="indexInput" class="font-semibold text-gray-700">CopyFrom:</label>
+        <input type="number" id="indexInput" value="0" min="0" class="flex-1 p-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500">
+        <button id="copyBtn" class="bg-indigo-500 hover:bg-indigo-600 text-white font-semibold py-3 px-4 rounded-lg shadow-md transition duration-200">
+          Kopier
+        </button>
+      </div>
+      <button id="outboxBtn" class="flex-1 bg-green-500 hover:bg-green-600 text-white font-semibold py-3 px-4 rounded-lg shadow-md transition duration-200">
+        Kør Outbox
+      </button>
+      <button id="resetBtn" class="bg-gray-400 hover:bg-gray-500 text-white font-semibold py-3 px-4 rounded-lg shadow-md transition duration-200">
+          Nulstil
+      </button>
+    </div>
+
+    <div class="space-y-4">
+      <div class="p-4 bg-gray-50 rounded-lg">
+        <h3 class="font-bold text-gray-700">Nuværende tilstand</h3>
+        <p class="text-sm text-gray-500 mt-1">Indledende værdier vises nedenfor. Ændringer afspejles her efter hver handling.</p>
+        <div class="mt-2 text-sm text-gray-800 space-y-1">
+          <p><strong>Table:</strong> <span id="tableDisplay"></span></p>
+          <p><strong>Output Line:</strong> <span id="outputLineDisplay"></span></p>
+          <p><strong>I hænder:</strong> <span id="inHandsDisplay"></span></p>
+        </div>
+      </div>
+
+      <div class="p-4 bg-gray-50 rounded-lg">
+        <h3 class="font-bold text-gray-700">Output Log</h3>
+        <div id="output" class="bg-gray-900 text-gray-200 p-4 rounded-lg text-sm overflow-auto max-h-48 mt-2"></div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // Define the initial state of the table array.
+    const initialTable = ['a', 'd', 'g', 'b', 'c', 'u'];
+
+    // Define the winning combination.
+    const winningCombination = ['b', 'u', 'g'];
+
+    /**
+     * An array representing the table to copy from.
+     * @type {Array<any>}
+     */
+    let table = [...initialTable];
+
+    /**
+     * An array representing the outgoing data stream.
+     * @type {Array<any>}
+     */
+    const outputLine = [];
+
+    /**
+     * A variable to temporarily hold the data being processed.
+     * @type {any}
+     */
+    let inHands = null;
+
+    /**
+     * Get UI elements
+     */
+    const outputLog = document.getElementById('output');
+    const tableDisplay = document.getElementById('tableDisplay');
+    const outputLineDisplay = document.getElementById('outputLineDisplay');
+    const inHandsDisplay = document.getElementById('inHandsDisplay');
+    const copyBtn = document.getElementById('copyBtn');
+    const outboxBtn = document.getElementById('outboxBtn');
+    const resetBtn = document.getElementById('resetBtn');
+    const indexInput = document.getElementById('indexInput');
+    const winMessage = document.getElementById('winMessage');
+
+    /**
+     * A helper function to append messages to the output log.
+     * @param {string} message The message to log.
+     */
+    function logMessage(message) {
+      const p = document.createElement('p');
+      p.textContent = message;
+      outputLog.appendChild(p);
+      outputLog.scrollTop = outputLog.scrollHeight;
+    }
+
+    /**
+     * A helper function to update the display of the arrays and inHands variable.
+     */
+    function updateDisplay() {
+      tableDisplay.textContent = `[${table.join(', ')}]`;
+      outputLineDisplay.textContent = `[${outputLine.join(', ')}]`;
+      inHandsDisplay.textContent = inHands !== null ? inHands : 'null';
+    }
+    
+    /**
+     * Checks if the current state meets the win condition.
+     */
+    function checkWinCondition() {
+      // Check if outputLine's length matches the winning combination's length.
+      if (outputLine.length === winningCombination.length) {
+        let hasWon = true;
+        // Check if each element is the same and in the correct order.
+        for (let i = 0; i < winningCombination.length; i++) {
+          if (outputLine[i] !== winningCombination[i]) {
+            hasWon = false;
+            break;
+          }
+        }
+        if (hasWon) {
+          winMessage.classList.remove('hidden');
+          logMessage("Tillykke! Du har flyttet de rigtige elementer i den rigtige rækkefølge!");
+          // Disable buttons to prevent further actions
+          copyBtn.disabled = true;
+          outboxBtn.disabled = true;
+        }
+      }
+    }
+
+
+    /**
+     * Resets the application state to its initial values.
+     */
+    function resetApp() {
+      table = [...initialTable]; // Use the constant to reset the array
+      outputLine.length = 0; // Clear the array
+      inHands = null;
+      outputLog.innerHTML = '';
+      winMessage.classList.add('hidden');
+      logMessage('Applikationens tilstand er blevet nulstillet.');
+      updateDisplay();
+      // Enable buttons on reset
+      copyBtn.disabled = false;
+      outboxBtn.disabled = false;
+    }
+
+    /**
+     * Copies an element from the `table` array at a specified index to the `inHands` variable.
+     * @param {number} index The index of the element to copy.
+     */
+    function copyFrom(index) {
+      if (index >= 0 && index < table.length) {
+        inHands = table[index];
+        logMessage(`CopyFrom: Kopierede elementet ved indeks ${index} til 'inHands'. Nuværende værdi: ${inHands}`);
+      } else {
+        logMessage(`CopyFrom: Ugyldigt indeks: ${index}. Indeks skal være mellem 0 og ${table.length - 1}.`);
+      }
+      updateDisplay();
+    }
+
+    /**
+     * Takes the value from `inHands` and pushes it to the `outputLine` array.
+     * If `inHands` is empty, a message is logged to the console.
+     */
+    function outbox() {
+      if (inHands !== null) {
+        outputLine.push(inHands);
+        logMessage(`Outbox: Flyttede element fra 'inHands' til 'outputLine'.`);
+        inHands = null; // Clear inHands after processing
+        checkWinCondition(); // Check for a win after a successful outbox
+      } else {
+        logMessage('Outbox: Intet i `inHands` at sende til outputLine.');
+      }
+      updateDisplay();
+    }
+    
+    // Attach event listeners to buttons
+    copyBtn.addEventListener('click', () => {
+      const index = parseInt(indexInput.value, 10);
+      copyFrom(index);
+    });
+    outboxBtn.addEventListener('click', outbox);
+    resetBtn.addEventListener('click', resetApp);
+
+    // Initial display update
+    window.onload = function() {
+      updateDisplay();
+      logMessage('Applikation initialiseret. Indtast et indeks og klik på "Kopier" for at starte.');
+    };
+  </script>
+
+</body>
+</html>
